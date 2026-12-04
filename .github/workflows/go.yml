@@ -63,7 +63,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        deployment: [pxc, psmdb]
+        deployment: [pxc, ps, psmdb, pgv2, crunchy]
 
     steps:
       - name: Checkout code
@@ -93,7 +93,7 @@ jobs:
         working-directory: src/go
 
       - name: Run tests
-        run: go test -count=1 -v -timeout 1200s . --deploy-k3d=${{ matrix.deployment }}
+        run: go test -count=1 -v -timeout 3600s . --deploy-k3d=${{ matrix.deployment }}
         working-directory: src/go/pt-k8s-debug-collector
 
       - name: Debug cluster

@@ -44,20 +44,20 @@ type ClusterConfig struct {
 var CLUSTERS = map[string]ClusterConfig{
 	"pxc": {
 		Port:        6443,
-		OperatorURL: "https://raw.githubusercontent.com/percona/percona-xtradb-cluster-operator/v1.20.0/deploy/bundle.yaml",
-		CRURL:       "https://raw.githubusercontent.com/percona/percona-xtradb-cluster-operator/v1.20.0/deploy/cr.yaml",
+		OperatorURL: "https://raw.githubusercontent.com/percona/percona-xtradb-cluster-operator/main/deploy/bundle.yaml",
+		CRURL:       "https://raw.githubusercontent.com/percona/percona-xtradb-cluster-operator/main/deploy/cr.yaml",
 		ServerSide:  true,
 	},
 	"ps": {
 		Port:        6444,
-		OperatorURL: "https://raw.githubusercontent.com/percona/percona-server-mysql-operator/v1.3.0/deploy/bundle.yaml",
-		CRURL:       "https://raw.githubusercontent.com/percona/percona-server-mysql-operator/v1.3.0/deploy/cr.yaml",
+		OperatorURL: "https://raw.githubusercontent.com/percona/percona-server-mysql-operator/main/deploy/bundle.yaml",
+		CRURL:       "https://raw.githubusercontent.com/percona/percona-server-mysql-operator/main/deploy/cr.yaml",
 		ServerSide:  true,
 	},
 	"psmdb": {
 		Port:        6445,
-		OperatorURL: "https://raw.githubusercontent.com/percona/percona-server-mongodb-operator/v1.23.1/deploy/bundle.yaml",
-		CRURL:       "https://raw.githubusercontent.com/percona/percona-server-mongodb-operator/v1.23.1/deploy/cr.yaml",
+		OperatorURL: "https://raw.githubusercontent.com/percona/percona-server-mongodb-operator/main/deploy/bundle.yaml",
+		CRURL:       "https://raw.githubusercontent.com/percona/percona-server-mongodb-operator/main/deploy/cr.yaml",
 		ServerSide:  true,
 	},
 	"pgo": {
@@ -68,8 +68,8 @@ var CLUSTERS = map[string]ClusterConfig{
 	},
 	"pgv2": {
 		Port:        6447,
-		OperatorURL: "https://raw.githubusercontent.com/percona/percona-postgresql-operator/v3.1.1/deploy/bundle.yaml",
-		CRURL:       "https://raw.githubusercontent.com/percona/percona-postgresql-operator/v3.1.1/deploy/cr.yaml",
+		OperatorURL: "https://raw.githubusercontent.com/percona/percona-postgresql-operator/main/deploy/bundle.yaml",
+		CRURL:       "https://raw.githubusercontent.com/percona/percona-postgresql-operator/main/deploy/cr.yaml",
 		ServerSide:  true,
 	},
 	"crunchy": {
