@@ -44,6 +44,7 @@ jobs:
         run: |
           timeout 300 bash -c 'until docker exec mongo-1-1 mongo --quiet --eval "quit(db.isMaster().ismaster ? 0 : 1)"; do sleep 2; done'
           timeout 300 bash -c 'until docker exec mongos mongo --quiet --eval "quit(db.adminCommand({listShards: 1}).shards.length == 2 ? 0 : 1)"; do sleep 2; done'
+          timeout 300 bash -c 'until docker exec mongos mongo --quiet --eval "quit(db.getSiblingDB(\"config\").mongos.countDocuments({up: {\$gt: 0}}) > 0 ? 0 : 1)"; do sleep 2; done'
           timeout 300 bash -c 'until docker exec standalone mongo --quiet --eval "quit(db.runCommand({ping: 1}).ok ? 0 : 1)"; do sleep 2; done'
 
       - name: Install mongo shell
@@ -52,7 +53,7 @@ jobs:
           sudo chmod +x /usr/local/bin/mongo
 
       - name: Run tests
-        run: go test $(go list ./... | grep -v '/pt-k8s-debug-collector$')
+        run: go test -count=1 $(go list ./... | grep -v '/pt-k8s-debug-collector$')
         working-directory: src/go
         env:
           PT_TEST_MONGODB_DSN: mongodb://127.0.0.1:27017
@@ -79,11 +80,13 @@ jobs:
         run: curl -s https://raw.githubusercontent.com/k3d-io/k3d/main/install.sh | TAG=v5.9.0 bash
 
       - name: Build
-        run: make build
+        run: |
+          make build
+          echo "$GITHUB_WORKSPACE/bin" >> "$GITHUB_PATH"
         working-directory: src/go
 
       - name: Run tests
-        run: go test -v -timeout 2400s . --deploy-k3d=${{ matrix.deployment }}
+        run: go test -count=1 -v -timeout 2400s . --deploy-k3d=${{ matrix.deployment }}
         working-directory: src/go/pt-k8s-debug-collector
 
       - name: Debug cluster
