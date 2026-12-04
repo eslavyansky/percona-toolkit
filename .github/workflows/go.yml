@@ -79,6 +79,13 @@ jobs:
       - name: Install k3d
         run: curl -s https://raw.githubusercontent.com/k3d-io/k3d/main/install.sh | TAG=v5.9.0 bash
 
+      - name: Disable host AppArmor profiles for database servers
+        run: |
+          ls /etc/apparmor.d | grep -iE 'mysql|mongo|postgres' || true
+          sudo aa-status | grep -iE 'mysql|mongo|postgres' || true
+          for f in /etc/apparmor.d/usr.sbin.mysqld; do [ -f "$f" ] && sudo apparmor_parser -R "$f" || true; done
+          sudo aa-status | grep -iE 'mysql|mongo|postgres' || true
+
       - name: Build
         run: |
           make build
@@ -99,3 +106,5 @@ jobs:
           kubectl -n ${{ matrix.deployment }} describe pods
           kubectl -n ${{ matrix.deployment }} get events --sort-by=.lastTimestamp | tail -80
           for p in $(kubectl -n ${{ matrix.deployment }} get pods -o name | grep -E 'haproxy|mysql-0|pxc-0'); do echo "=== $p"; kubectl -n ${{ matrix.deployment }} logs $p --all-containers --tail=60; done
+          for p in $(kubectl -n ${{ matrix.deployment }} get pods -o name | grep -E 'rs0-0|cfg-0|pxc-0|mysql-0'); do for c in mongod pxc mysql; do echo "=== previous $p $c"; kubectl -n ${{ matrix.deployment }} logs $p -c $c --previous --tail=80 2>&1 | cut -c1-400; done; done
+          sudo dmesg | grep -i 'apparmor="DENIED"' | tail -40 || true
