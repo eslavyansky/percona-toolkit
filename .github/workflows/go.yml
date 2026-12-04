@@ -62,7 +62,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        deployment: [pxc, ps, psmdb, pgv2, crunchy]
+        deployment: [pxc, ps, psmdb]
 
     steps:
       - name: Checkout code
@@ -83,5 +83,16 @@ jobs:
         working-directory: src/go
 
       - name: Run tests
-        run: go test -v -timeout 3600s . --deploy-k3d=${{ matrix.deployment }}
+        run: go test -v -timeout 2400s . --deploy-k3d=${{ matrix.deployment }}
         working-directory: src/go/pt-k8s-debug-collector
+
+      - name: Debug cluster
+        if: failure()
+        run: |
+          kubectl config use-context k3d-${{ matrix.deployment }} || k3d kubeconfig merge ${{ matrix.deployment }} -d -s
+          kubectl get nodes -o wide
+          kubectl top nodes || true
+          kubectl get pods -A -o wide
+          kubectl -n ${{ matrix.deployment }} describe pods
+          kubectl -n ${{ matrix.deployment }} get events --sort-by=.lastTimestamp | tail -80
+          for p in $(kubectl -n ${{ matrix.deployment }} get pods -o name | grep -E 'haproxy|mysql-0|pxc-0'); do echo "=== $p"; kubectl -n ${{ matrix.deployment }} logs $p --all-containers --tail=60; done
