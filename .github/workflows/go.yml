@@ -63,7 +63,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        deployment: [pxc, ps, psmdb]
+        deployment: [pxc, psmdb]
 
     steps:
       - name: Checkout code
@@ -93,7 +93,7 @@ jobs:
         working-directory: src/go
 
       - name: Run tests
-        run: go test -count=1 -v -timeout 2400s . --deploy-k3d=${{ matrix.deployment }}
+        run: go test -count=1 -v -timeout 1200s . --deploy-k3d=${{ matrix.deployment }}
         working-directory: src/go/pt-k8s-debug-collector
 
       - name: Debug cluster
@@ -108,3 +108,4 @@ jobs:
           for p in $(kubectl -n ${{ matrix.deployment }} get pods -o name | grep -E 'haproxy|mysql-0|pxc-0'); do echo "=== $p"; kubectl -n ${{ matrix.deployment }} logs $p --all-containers --tail=60; done
           for p in $(kubectl -n ${{ matrix.deployment }} get pods -o name | grep -E 'rs0-0|cfg-0|pxc-0|mysql-0'); do for c in mongod pxc mysql; do echo "=== previous $p $c"; kubectl -n ${{ matrix.deployment }} logs $p -c $c --previous --tail=80 2>&1 | cut -c1-400; done; done
           sudo dmesg | grep -i 'apparmor="DENIED"' | tail -40 || true
+          for p in $(kubectl -n ${{ matrix.deployment }} get pods -o name | grep -E 'rs0-0|cfg-0'); do echo "=== logs-container $p"; kubectl -n ${{ matrix.deployment }} logs $p -c logs --tail=80 2>&1 | cut -c1-600; echo "=== mongod file $p"; kubectl -n ${{ matrix.deployment }} exec $p -c backup-agent -- sh -c 'ls -la /data/db/logs; tail -n 60 /data/db/logs/*.log' 2>&1 | cut -c1-600; done

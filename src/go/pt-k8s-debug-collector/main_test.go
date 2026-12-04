@@ -862,7 +862,8 @@ func (s *CollectorSuite) TestSSLResourceOption() {
 					out, err := exec.Command(testcmd.cmd[0], testcmd.cmd[1:]...).Output()
 					s.NoErrorf(err, "test %s, error running command %s\nCommand output:\n%s", test.name, testcmd, out)
 					if strings.Replace(bytes.NewBuffer(out).String(), "\n", "", -1) != testcmd.out {
-						s.Failf("SSL Metadata check", "test %s, output is not as expected\nOutput: %s\nWanted: %s", test.name, out, testcmd.out)
+						members, _ := exec.Command("sh", "-c", "tar -tzvf cluster-dump.tar.gz | grep -- -ssl").CombinedOutput()
+						s.Failf("SSL Metadata check", "test %s, output is not as expected\nOutput: %s\nWanted: %s\nMembers:\n%s", test.name, out, testcmd.out, members)
 					}
 				}
 			}
