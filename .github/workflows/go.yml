@@ -92,12 +92,6 @@ jobs:
             sudo apparmor_parser -R /etc/apparmor.d/usr.sbin.mysqld
           fi
 
-      - name: Build
-        run: |
-          make build
-          echo "$GITHUB_WORKSPACE/bin" >> "$GITHUB_PATH"
-        working-directory: src/go
-
       - name: Run tests
-        run: go test -count=1 -v -timeout 3600s . --deploy-k3d=${{ matrix.deployment }}
-        working-directory: src/go/pt-k8s-debug-collector
+        run: make test-k8s TEST_K8S_DEPLOYMENTS=${{ matrix.deployment }}
+        working-directory: src/go

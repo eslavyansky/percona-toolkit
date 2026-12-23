@@ -179,3 +179,19 @@ vet:						## Run vet on Go code
 	@echo ">> vetting code"
 	@cd $(TOP_DIR) && go vet ./...
 
+TEST_K8S_DEPLOYMENTS?=pxc ps psmdb pgv2 crunchy
+TEST_K8S_TIMEOUT?=60m
+
+.PHONY: test-k8s
+test-k8s: build				## Run pt-k8s-debug-collector tests in k3d clusters
+	@for cmd in docker k3d kubectl; do \
+		command -v $$cmd >/dev/null || { echo "test-k8s needs $$cmd" >&2; exit 1; }; \
+	done
+	@docker info >/dev/null || exit 1
+	@cd ${TOP_DIR}/pt-k8s-debug-collector && go test -count=1 ./dumper/...
+	@cd ${TOP_DIR}/pt-k8s-debug-collector && export PATH="$(abspath ${BIN_DIR}):$$PATH" && failed=""; \
+	for deployment in ${TEST_K8S_DEPLOYMENTS}; do \
+		echo ">> testing $$deployment"; \
+		go test -count=1 -v -timeout ${TEST_K8S_TIMEOUT} . --deploy-k3d=$$deployment || failed="$$failed $$deployment"; \
+	done; \
+	if [ -n "$$failed" ]; then echo "test-k8s failed for:$$failed" >&2; exit 1; fi

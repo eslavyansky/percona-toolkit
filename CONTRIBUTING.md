@@ -204,6 +204,12 @@ For some of MongoDB and PostgreSQL tools, you need to start the sandbox. Run com
 
 cd into the individual tool directory, and run `go test ./...`.
 
+To test `pt-k8s-debug-collector`, run `make test-k8s`. It needs Docker, `k3d`, `kubectl`, `openssl` and, for the MySQL deployments, the `mysql` client. For each deployment it creates a k3d cluster with the operator, runs the tests and deletes the cluster. An existing k3d cluster with the name of the deployment is deleted first. One deployment takes about 10 minutes; to test only some of them, list them in `TEST_K8S_DEPLOYMENTS`:
+
+```
+make test-k8s TEST_K8S_DEPLOYMENTS="pxc ps"
+```
+
 #### Stopping the Sandbox
 
 Run `make env-down`.
