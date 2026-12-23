@@ -16,9 +16,12 @@ package main
 import (
 	"database/sql"
 	"fmt"
+	"net"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"regexp"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -339,5 +342,99 @@ func TestVersionOption(t *testing.T) {
 	re := regexp.MustCompile(toolname + `\n.*Version v?` + semVerRE + `\n`)
 	if !re.Match(out) {
 		t.Errorf("%s --version returns wrong result:\n%s", toolname, out)
+	}
+}
+
+func unsetConnEnv(t *testing.T) {
+	t.Helper()
+	for _, name := range []string{"PGHOST", "PGHOSTADDR", "PGSERVICE", "PGPORT", "PGPASSWORD"} {
+		t.Setenv(name, "")
+		os.Unsetenv(name)
+	}
+}
+
+func TestDefaultHost(t *testing.T) {
+	root, err := os.MkdirTemp("/tmp", "pt-pg-summary-")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { os.RemoveAll(root) })
+	notSocket := filepath.Join(root, "file")
+	socket := filepath.Join(root, "socket")
+	for _, dir := range []string{notSocket, socket} {
+		if err := os.Mkdir(dir, 0o700); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.WriteFile(filepath.Join(notSocket, ".s.PGSQL.5432"), nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	l, err := net.Listen("unix", filepath.Join(socket, ".s.PGSQL.5432"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer l.Close()
+	dirs := []string{notSocket, socket}
+
+	for _, test := range []struct {
+		name string
+		opts connOpts
+		env  map[string]string
+		want string
+	}{
+		{"socket for the default port", connOpts{}, nil, socket},
+		{"no socket for --port", connOpts{Port: 6432}, nil, ""},
+		{"no socket for PGPORT", connOpts{}, map[string]string{"PGPORT": "6432"}, ""},
+		{"--host", connOpts{Host: "db.example.com"}, nil, "db.example.com"},
+		{"PGHOST", connOpts{}, map[string]string{"PGHOST": "db.example.com"}, ""},
+		{"TCP for --password", connOpts{Password: "secret"}, nil, ""},
+		{"TCP for PGPASSWORD", connOpts{}, map[string]string{"PGPASSWORD": "secret"}, ""},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			unsetConnEnv(t)
+			for name, value := range test.env {
+				t.Setenv(name, value)
+			}
+			if got := defaultHost(test.opts, dirs); got != test.want {
+				t.Errorf("defaultHost(%+v) with %v = %q, want %q", test.opts, test.env, got, test.want)
+			}
+		})
+	}
+}
+
+func TestConnectionWithoutHost(t *testing.T) {
+	skipIfNoSandbox(t)
+	skipIfNoSocket(t, Test{host: tu.SocketDir})
+	unsetConnEnv(t)
+	port, err := strconv.Atoi(tu.SourcePort)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	for _, test := range []struct {
+		name     string
+		password string
+		socket   bool
+	}{
+		{"local socket", "", true},
+		{"TCP with a password", tu.Password, false},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			opts := connOpts{Port: port, User: tu.Username, Password: config.StdinRequestString(test.password), DisableSSL: true}
+			opts.Host = defaultHost(opts, []string{tu.SocketDir})
+			db, err := connect(buildConnString(opts, "postgres"))
+			if err != nil {
+				t.Fatalf("Cannot connect using %q: %s", safeConnString(opts, "postgres"), err)
+			}
+			defer db.Close()
+
+			var socket bool
+			if err := db.QueryRow("SELECT inet_client_addr() IS NULL").Scan(&socket); err != nil {
+				t.Fatal(err)
+			}
+			if socket != test.socket {
+				t.Errorf("connected over the Unix socket = %v, want %v", socket, test.socket)
+			}
+		})
 	}
 }
