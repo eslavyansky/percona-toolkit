@@ -696,7 +696,7 @@ func validateSummary(archivePath, namespace string, marker *regexp.Regexp) error
 			return err
 		}
 		if !marker.Match(content) {
-			return fmt.Errorf("summary file %s does not contain %s", header.Name, marker)
+			return fmt.Errorf("summary file %s does not contain %s:\n%.2000s", header.Name, marker, content)
 		}
 
 		validated++
