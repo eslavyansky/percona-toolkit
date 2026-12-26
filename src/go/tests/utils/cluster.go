@@ -2,6 +2,7 @@ package utils
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log"
 	"os"
@@ -49,6 +50,26 @@ func WaitForAllStatefulSetReady(ctx context.Context, client kubernetes.Interface
 
 		return allReady, nil
 	})
+}
+
+func CheckMysqldAppArmor() error {
+	modes, _ := filepath.Glob("/sys/kernel/security/apparmor/policy/profiles/*/mode")
+	for _, modeFile := range modes {
+		mode, err := os.ReadFile(modeFile)
+		if err != nil || strings.TrimSpace(string(mode)) != "enforce" {
+			continue
+		}
+
+		for _, field := range []string{"name", "attach"} {
+			value, err := os.ReadFile(filepath.Join(filepath.Dir(modeFile), field))
+			if err == nil && strings.TrimSpace(string(value)) == "/usr/sbin/mysqld" {
+				return errors.New("AppArmor profile for /usr/sbin/mysqld is loaded on this host and blocks mysqld inside k3d, " +
+					"run: sudo apparmor_parser -R /etc/apparmor.d/usr.sbin.mysqld")
+			}
+		}
+	}
+
+	return nil
 }
 
 func PodStates(ctx context.Context, client kubernetes.Interface, namespace string) string {

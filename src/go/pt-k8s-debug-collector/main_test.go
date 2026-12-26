@@ -196,6 +196,10 @@ type CollectorSuite struct {
 
 func (s *CollectorSuite) SetupSuite() {
 	if selectedDeploymentNamesChanged {
+		if s.Namespace == "pxc" || s.Namespace == "ps" {
+			s.Require().NoError(utils.CheckMysqldAppArmor())
+		}
+
 		rawConfig, err := utils.DeployK3d(s.T().Context(), s.Namespace)
 		if err != nil {
 			s.Require().NoError(err)
