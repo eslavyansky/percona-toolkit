@@ -1265,9 +1265,15 @@ func (s *CollectorSuite) TestClusterOption() {
 	s.Require().NotEmpty(config.CurrentContext, "Expected a current context in %s", s.KubeConfig)
 
 	s.Run("existing_context", func() {
+		existing := config.CurrentContext
+		s.Require().NoError(clientcmd.ResolveLocalPaths(config))
+		config.CurrentContext = "pt-k8s-debug-collector-missing"
+		kubeConfig := filepath.Join(s.T().TempDir(), "kubeconfig.yaml")
+		s.Require().NoError(clientcmd.WriteToFile(*config, kubeConfig))
+
 		err := s.runCollector(
-			"--kubeconfig", s.KubeConfig,
-			"--cluster", config.CurrentContext,
+			"--kubeconfig", kubeConfig,
+			"--cluster", existing,
 			"--resource", "none",
 			"--namespace", s.Namespace,
 			"--skip-pod-summary",
