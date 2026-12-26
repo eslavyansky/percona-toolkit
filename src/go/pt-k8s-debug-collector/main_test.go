@@ -200,6 +200,12 @@ func (s *CollectorSuite) SetupSuite() {
 			s.Require().NoError(utils.CheckMysqldAppArmor())
 		}
 
+		defer func() {
+			if s.T().Failed() {
+				s.TearDownSuite()
+			}
+		}()
+
 		rawConfig, err := utils.DeployK3d(s.T().Context(), s.Namespace)
 		if err != nil {
 			s.Require().NoError(err)
@@ -237,7 +243,6 @@ func (s *CollectorSuite) SetupSuite() {
 		err := utils.WaitForAllStatefulSetReady(stsCtx, s.KubeClient, s.Namespace)
 		if err != nil {
 			states := utils.PodStates(s.T().Context(), s.KubeClient, s.Namespace)
-			s.TearDownSuite()
 			s.Require().NoError(err, "StatefulSets are not ready\n%s", states)
 		}
 	}
