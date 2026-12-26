@@ -1386,9 +1386,29 @@ func TestCommandLineParsing(t *testing.T) {
 	}
 }
 
-var cannotStatRE = regexp.MustCompile(`tar: (\S+): Cannot stat: No such file or directory`)
-
 func (s *CollectorSuite) TestMissingPodFilesNotArchived() {
+	if s.Namespace != "pxc" {
+		s.T().Skip("Individual files are collected for PXC only")
+	}
+
+	const listMissing = `for f in innobackup.backup.log innobackup.move.log innobackup.prepare.log gvwstate.dat; do
+		[ -e "/var/lib/mysql/$f" ] || echo "var/lib/mysql/$f"
+	done`
+
+	missing := map[string][]string{}
+	for _, pod := range s.runningPods() {
+		if pod.Labels["app.kubernetes.io/component"] != "pxc" {
+			continue
+		}
+		out, err := exec.Command("kubectl", "--kubeconfig", s.KubeConfig, "-n", s.Namespace,
+			"exec", pod.Name, "-c", "logs", "--", "sh", "-c", listMissing).Output()
+		s.Require().NoErrorf(err, "Failed to list missing files in pod %s", pod.Name)
+		if files := strings.Fields(string(out)); len(files) > 0 {
+			missing[pod.Name] = files
+		}
+	}
+	s.Require().NotEmpty(missing, "Expected a PXC pod without some of the individual files")
+
 	err := s.runCollector(
 		"--kubeconfig", s.KubeConfig,
 		"--forwardport", s.ForwardPort,
@@ -1400,25 +1420,20 @@ func (s *CollectorSuite) TestMissingPodFilesNotArchived() {
 	entries, err := readArchive("cluster-dump.tar.gz")
 	s.Require().NoError(err)
 
-	var errorsTxt []byte
+	var errorsTxt string
+	names := make([]string, 0, len(entries))
 	for _, entry := range entries {
+		names = append(names, entry.name)
 		if entry.name == "cluster-dump/errors.txt" {
-			errorsTxt = entry.data
+			errorsTxt = string(entry.data)
 		}
 	}
 
-	pods := s.runningPods()
-	for _, match := range cannotStatRE.FindAllSubmatch(errorsTxt, -1) {
-		missing := "/" + string(match[1])
-		for _, entry := range entries {
-			if strings.HasSuffix(entry.name, missing) {
-				s.NotContainsf(string(entry.data), "Cannot stat", "Archive entry %s holds a tar error instead of file content", entry.name)
-			}
+	for pod, files := range missing {
+		s.Containsf(names, "cluster-dump/"+s.Namespace+"/"+pod+"/var/lib/mysql/grastate.dat", "Expected individual files of pod %s", pod)
+		for _, file := range files {
+			s.Containsf(errorsTxt, "tar: "+file+": Cannot stat: No such file or directory", "Expected an error about %s in errors.txt", file)
+			s.NotContainsf(names, "cluster-dump/"+s.Namespace+"/"+pod+"/"+file, "File %s does not exist in pod %s", file, pod)
 		}
-		s.Truef(slices.ContainsFunc(pods, func(pod corev1.Pod) bool {
-			return !slices.ContainsFunc(entries, func(entry archiveEntry) bool {
-				return entry.name == "cluster-dump/"+s.Namespace+"/"+pod.Name+missing
-			})
-		}), "errors.txt reports %s as missing, but every pod has it in the archive", match[1])
 	}
 }
